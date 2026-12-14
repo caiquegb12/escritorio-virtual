@@ -366,6 +366,27 @@
       .telao-item .ts2{ display:block; font-size:.86rem; color:var(--muted); margin-top:2px; line-height:1.4; }
       .telao-item .tp2{ display:inline-block; margin-top:6px; padding:2px 9px; border-radius:999px; font-size:.72rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; background:rgba(216,180,90,.14); color:var(--gold-soft); border:1px solid rgba(216,180,90,.4); }
 
+      /* ---------- travas de segurança / ranking / relatório do dia ---------- */
+      .lock-on{ display:inline-block; padding:2px 9px; border-radius:999px; font-size:.7rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; background:rgba(125,216,125,.15); color:#a5e8a5; border:1px solid rgba(125,216,125,.5); white-space:nowrap; }
+      .lock-detail{ display:none; margin-top:8px; font-size:.9rem; line-height:1.55; color:#e3e0d3; }
+      .lock-item.open .lock-detail{ display:block; }
+      .lock-item .lock-head{ display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+      .day-row{ display:flex; justify-content:space-between; gap:10px; align-items:center; background:#1b2334; border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin-bottom:8px; }
+      .day-row .dn{ font-weight:800; font-size:.95rem; }
+      .day-row .dc{ font-size:.83rem; color:var(--muted); text-align:right; line-height:1.5; white-space:nowrap; }
+      .day-row .dc b{ color:#ece9df; }
+      .rank-first{ background:linear-gradient(180deg, rgba(216,180,90,.22), rgba(216,180,90,.08)); border:1.5px solid var(--gold); border-radius:14px; padding:16px; margin-bottom:12px; text-align:center; }
+      .rank-first .rf-trophy{ font-size:2rem; line-height:1.1; }
+      .rank-first .rf-name{ font-size:1.25rem; font-weight:800; margin-top:4px; }
+      .rank-first .rf-sub{ font-size:.88rem; color:var(--gold-soft); font-weight:700; margin-top:2px; line-height:1.45; }
+      .rank-row{ display:flex; align-items:center; gap:12px; background:#1b2334; border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin-bottom:8px; }
+      .rank-row .rk-pos{ flex:0 0 auto; width:34px; height:34px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:800; background:#263453; color:var(--gold-soft); border:1px solid var(--gold-dim); }
+      .rank-row .rk-name{ font-weight:800; font-size:.97rem; }
+      .rank-row .rk-sub{ font-size:.83rem; color:var(--muted); line-height:1.4; }
+      .rank-row .rk-n{ margin-left:auto; font-weight:800; font-size:1.05rem; color:#a5e8a5; white-space:nowrap; }
+      .mini-strip{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+      .mini-strip .lock-on{ text-transform:none; letter-spacing:0; font-size:.76rem; white-space:normal; text-align:left; line-height:1.35; border-radius:9px; }
+
       /* ---------- pedido de permissão (agente vem até você) ---------- */
       #askPanel{
         position:absolute; left:50%; bottom:calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
@@ -761,6 +782,9 @@
       <button class="btn" id="btnMeeting" type="button">Convocar reunião</button>
       <button class="btn" id="btnEndMeeting" type="button" disabled>Encerrar reunião</button>
       <button class="btn" id="btnReport" type="button">Relatório semanal do Rafael</button>
+      <button class="btn" id="btnDayReport" type="button">📋 Relatório do dia do Rafael</button>
+      <button class="btn" id="btnLocks" type="button">🔒 Travas ligadas</button>
+      <button class="btn" id="btnRanking" type="button">🏆 Ranking da semana</button>
       <button class="btn" id="btnTasks" type="button">Minhas tarefas</button>
       <button class="btn" id="btnDoubts" type="button">Dúvidas dos agentes</button>
       <button class="btn" id="btnProjects" type="button">Meus projetos</button>
@@ -2927,6 +2951,8 @@
         else if (u.agent) openAgentCard(u.agent);
         else if (u.action === "manager") openManagerDesk();
         else if (u.action === "board") openTelao();
+        else if (u.action === "locks") openTravas();
+        else if (u.action === "dog") openDogCard();
       }
       function pickAt(cx, cy){
         var rect = cvs.getBoundingClientRect();
@@ -3538,6 +3564,9 @@
             html += '<button class="telao-item" type="button" data-telao-agent2="'+e.id+'" data-codex="'+(CODEX_PROJECTS.indexOf(e)!==-1?"1":"")+'"><span class="tt2" style="color:'+e.cssColor+'">'+e.name+'</span><span class="ts2">Entreguei: '+escHtml(l.text)+' — abre a entrega, usa e avalia com Está OK / Precisa ajustar.</span><span class="tp2">Entregue · avaliar</span></button>';
           });
         }
+        html += travasStripHtml();
+        html += dayReportStripHtml();
+        html += rankingStripHtml();
         html += '<details class="more-box"><summary>Equipe livre e projetos</summary><div style="margin-top:10px;">';
         allEnts.forEach(function(e){
           var l = lastTaskFor(e.id); var w = workingTaskFor(e.id);
@@ -3561,6 +3590,7 @@
             if(CODEX_PROJECTS.indexOf(ent)!==-1) openCodexCard(ent); else if(ent.id==="vagas") openVagasExternal(); else openAgentCard(ent);
           });
         });
+        wireStripButtons(card);
         Array.prototype.forEach.call(card.querySelectorAll("[data-telao-proj]"), function(btn){
           btn.addEventListener("click", function(){
             var pr = PROJECTS.filter(function(x){ return x.id === btn.getAttribute("data-telao-proj"); })[0];
@@ -3637,6 +3667,11 @@
             (inMeeting ? "Está na sala de reunião com você." : a.status) + "</span></div>" +
           '<div class="actions" style="margin-top:12px;">' +
             '<button class="btn btn-gold" type="button" id="cardGreet">Cumprimentar ' + (a.firstName || a.name) + '</button>' +
+            (a.id === "diretor"
+              ? '<button class="btn" type="button" data-open-day-report="1">📋 Relatório do dia</button>' +
+                '<button class="btn" type="button" data-open-ranking="1">🏆 Ranking da semana</button>' +
+                '<button class="btn" type="button" data-open-locks="1">🔒 Travas ligadas</button>'
+              : "") +
           "</div>" +
           (a.id === "conteudo" ? sharaFactoryHtml() : "") +
           individualTelaoHtml(a) +
@@ -3652,6 +3687,7 @@
           "</div>";
         overlay.classList.add("open");
         document.getElementById("cardGreet").addEventListener("click", function(){ greetAgentIndividually(a); });
+        wireStripButtons(card);
         wireChat(a.id, a.name, a.speech, function(txt){ return handleChat(a, false, txt); });
         wireLiveButtons(card);
         var jcSel = document.getElementById("sharaChannel");
@@ -3981,8 +4017,8 @@
                quadro — fonte e espaçamento se ajustam à quantidade (até 7) */
             var nw = working.length;
             var fsB = nw <= 3 ? 30 : nw <= 5 ? 25 : 20;
-            var lhB = nw <= 3 ? 52 : nw <= 5 ? 36 : 23;
-            var y0B = nw <= 5 ? 138 : 130;
+            var lhB = nw <= 3 ? 44 : nw <= 5 ? 32 : 21;
+            var y0B = nw <= 5 ? 138 : 128;
             cx.font = "600 " + fsB + "px system-ui,sans-serif";
             working.forEach(function(e, i){
               var t = workingTaskFor(e.id); ensureTaskShape(t);
@@ -3997,6 +4033,22 @@
             });
             cx.font = "600 34px system-ui,sans-serif";
           }
+          /* rodapé do telão: travas ligadas + destaque da semana + dia,
+             sempre a partir dos dados reais das tarefas da página */
+          try {
+            var rkB = rankingData(), drB = dayReportData();
+            var footB = "🔒 Travas ligadas: " + TRAVAS.length +
+              "   ·   🏆 Semana: " + (rkB.top ? (rkB.top.ent.firstName || rkB.top.ent.name) + " (" + rkB.top.n + " aprovada" + (rkB.top.n === 1 ? "" : "s") + ")" : "ainda sem entregas aprovadas") +
+              "   ·   📋 Hoje: " + drB.deliveredToday.length + " entrega" + (drB.deliveredToday.length === 1 ? "" : "s") +
+              " · " + drB.waiting.length + " esperando você";
+            cx.fillStyle = "rgba(216,180,90,.55)"; cx.fillRect(40, 258, w - 80, 2);
+            cx.fillStyle = "#f0d488"; cx.font = "700 23px system-ui,sans-serif";
+            if (cx.measureText(footB).width > 944){
+              while (footB.length > 12 && cx.measureText(footB + "…").width > 944) footB = footB.slice(0, -1);
+              footB = footB.replace(/\s+$/, "") + "…";
+            }
+            cx.fillText(footB, 40, 288);
+          } catch(e2){}
           boardTex.needsUpdate = true;
         }catch(e){}
       }
@@ -4138,7 +4190,7 @@
         Array.prototype.forEach.call(root.querySelectorAll("[data-deliv-download]"), function(b){ b.addEventListener("click", function(){ var t=null; TASKS.forEach(function(x){if(x.id===b.getAttribute("data-deliv-download"))t=x;}); if(t){ var e2=entityById(t.agentId); var aEl=document.createElement("a"); aEl.href=URL.createObjectURL(new Blob([deliverableDocHtml(e2,t)],{type:"text/html"})); aEl.download="entrega-"+t.id+".html"; document.body.appendChild(aEl); aEl.click(); document.body.removeChild(aEl); say("Entrega baixada."); } }); });
       }
       function confirmEvaluation(ent, t){
-        t.confirmed=true; t.evaluation="Está OK"; addTimeline(t,"Você usou a entrega e avaliou: Está OK ✓"); saveTasks();
+        t.confirmed=true; t.confirmedAt=Date.now(); t.evaluation="Está OK"; addTimeline(t,"Você usou a entrega e avaliou: Está OK ✓"); saveTasks();
         if(!CHAT[ent.id]) CHAT[ent.id]=[];
         CHAT[ent.id].push({who:"agent", text:"Obrigado por avaliar! Registrei: Está OK ✓ — você abriu a entrega, usou e aprovou. Demanda encerrada. Me passa a próxima quando quiser, que a gente conversa e eu faço de novo."});
         say(ent.name+": avaliação registrada — Está OK ✓");
@@ -4515,7 +4567,7 @@
           var at=null; TASKS.forEach(function(x){ if(x.id===adjId) at=x; });
           if(at){
             at.text = at.text+" — ajuste pedido: "+txt;
-            at.status="fazendo"; at.confirmed=false; at.needsAdjust=false; at.result=null; at.currentStep=Math.max(0, at.steps.length-2);
+            at.status="fazendo"; at.confirmed=false; at.confirmedAt=null; at.needsAdjust=false; at.result=null; at.currentStep=Math.max(0, at.steps.length-2);
             addTimeline(at, "Ajuste pedido por você: "+txt);
             addTimeline(at, "Recomecei pelo ajuste");
             saveTasks();
@@ -4531,7 +4583,7 @@
         var isEvalNeg = /(ficou (ruim|péssimo|pessimo|mal)|não gostei|nao gostei|ficou errado|não era isso|nao era isso)/.test(m);
         if(lastT && lastT.status==="entregue" && (isEvalPos || isEvalNeg)){
           if(isEvalPos && !isEvalNeg){
-            lastT.confirmed = true; lastT.evaluation = txt; addTimeline(lastT, "Você avaliou no chat: "+txt); saveTasks(); refreshDeskScreens();
+            lastT.confirmed = true; lastT.confirmedAt = Date.now(); lastT.evaluation = txt; addTimeline(lastT, "Você avaliou no chat: "+txt); saveTasks(); refreshDeskScreens();
             return "Que bom! Registrei sua avaliação: você usou a entrega e aprovou — Está OK ✓. A demanda “"+lastT.text+"” está encerrada. Obrigado por avaliar de verdade, isso me ajuda a saber que acertei. Quer passar a próxima?";
           }
           window.__pendingAdjust = window.__pendingAdjust || {}; window.__pendingAdjust[ent.id]=lastT.id;
@@ -4725,7 +4777,7 @@
         if (act === "adjust-step"){
           var si = parseInt(step, 10);
           if (isNaN(si) || si < 0 || si >= t.steps.length) si = 0;
-          t.gate = null; t.status = "fazendo"; t.confirmed = false; t.result = null; t.currentStep = si;
+          t.gate = null; t.status = "fazendo"; t.confirmed = false; t.confirmedAt = null; t.result = null; t.currentStep = si;
           addTimeline(t, "Você pediu ajuste na etapa " + (FACTORY_STAGES[si] ? FACTORY_STAGES[si].name : "passo " + (si + 1)) + " — a produção voltou pra essa etapa");
           saveTasks();
           var entAdj = entityById(t.agentId);
@@ -4753,7 +4805,7 @@
         }
         if (act === "doing") t.status = "fazendo";
         if (act === "done") t.status = "entregue";
-        if (act === "confirm"){ var entC = entityById(t.agentId); if(entC){ confirmEvaluation(entC, t); return; } t.confirmed = true; }
+        if (act === "confirm"){ var entC = entityById(t.agentId); if(entC){ confirmEvaluation(entC, t); return; } t.confirmed = true; t.confirmedAt = Date.now(); }
         if (act === "del") TASKS = TASKS.filter(function(x){ return x.id !== id; });
         saveTasks();
         openTasks();
@@ -5136,6 +5188,565 @@
       }
       document.getElementById("btnApprovals").addEventListener("click", openApprovals);
 
+      /* ================= TRAVAS · RELATÓRIO DO DIA · RANKING · MAX =================
+         Ideias adaptadas do reel, do nosso jeito:
+         1) travas de segurança visíveis (as regras reais combinadas com o Caique);
+         2) relatório do dia do Rafael, a partir das tarefas reais da página;
+         3) ranking da semana por entregas aprovadas ("Está OK"), sem inventar número;
+         4) Max, o cachorrinho de segurança, fazendo ronda pelo escritório. */
+      var TRAVAS = [
+        { id:"bruno-investimento", who:"Bruno · Financeiro", title:"Investimento só com a sua aprovação",
+          short:"Bruno não mexe em investimento sem você aprovar",
+          detail:"O Bruno acompanha gastos, parcelas, a reserva de emergência e o Fundo Casa, e te mostra os números antes de cada pagamento. Mas ele não move dinheiro, não muda o aporte e não troca investimento sem a sua aprovação explícita. Quem decide onde o dinheiro vai é você, Caique." },
+        { id:"camila-dm", who:"Camila · Prospecção", title:"DM local só quando você liberar",
+          short:"Camila não manda DM local sem você liberar",
+          detail:"A Camila mapeia os comércios de BH sem site e deixa a lista e a prévia prontas pra você ver. Mas nenhuma mensagem de prospecção pra comércio local sai sem você liberar antes. Primeiro você aprova quem abordar e como — depois ela manda." },
+        { id:"ninguem-sozinho", who:"Toda a equipe", title:"Ninguém gasta nem aceita trabalho sozinho",
+          short:"Ninguém gasta dinheiro nem aceita trabalho sozinho",
+          detail:"Nenhum agente gasta dinheiro, fecha compra ou aceita um trabalho/freela por conta própria. Achou uma oportunidade ou uma despesa? Ele te mostra, explica o porquê e espera o seu OK. Sem o seu OK, nada anda." },
+        { id:"obra-servidor", who:"Thiago · Processo de Obra", title:"Servidor só com aprovação explícita",
+          short:"Processo de Obra só aplica no servidor com sua aprovação",
+          detail:"O pacote do Processo de Obra pode ficar pronto e testado (foram 202 testes OK), mas aplicar no servidor é outra história: só acontece com a sua aprovação explícita, manualmente, quando o servidor estiver livre. Nada é aplicado escondido." }
+      ];
+      function travasStripHtml(){
+        return "<h3>🔒 Travas de segurança — ligadas (" + TRAVAS.length + ")</h3>" +
+          '<button class="telao-item" type="button" data-open-locks="1">' +
+          '<span class="tt2" style="color:#a5e8a5">🔒 Travas ligadas</span>' +
+          '<span class="mini-strip">' + TRAVAS.map(function(t){ return '<span class="lock-on">🔒 ' + escHtml(t.short) + "</span>"; }).join("") + "</span>" +
+          '<span class="tp2">Toque pra ler cada regra</span></button>';
+      }
+      function openTravas(focusId){
+        cardView = "locks";
+        var html = "<h2>🔒 Travas ligadas</h2>" +
+          '<div class="role">As regras de segurança da empresa — quem libera qualquer uma é só você, Caique</div>' +
+          '<div class="status-line"><span class="status-dot"></span><span><b>' + TRAVAS.length + ' travas ligadas.</b> São as regras que você combinou com a equipe, visíveis aqui e no painel do salão. Toca numa trava pra ler a regra em linguagem simples.</span></div>';
+        TRAVAS.forEach(function(t){
+          html += '<button class="telao-item lock-item' + (focusId === t.id ? " open" : "") + '" type="button" data-lock="' + t.id + '" aria-expanded="' + (focusId === t.id ? "true" : "false") + '">' +
+            '<span class="lock-head"><span class="tt2">🔒 ' + escHtml(t.title) + '</span><span class="lock-on">● Ligada</span></span>' +
+            '<span class="ts2">' + escHtml(t.who) + "</span>" +
+            '<span class="lock-detail">' + escHtml(t.detail) + "</span></button>";
+        });
+        html += '<div class="task-note">Este painel mostra as regras combinadas. As aprovações de verdade continuam acontecendo onde já aconteciam: no Quadro de aprovações, nos pedidos dos agentes e no seu OK em cada entrega.</div>';
+        html += '<div class="actions">' +
+          '<button class="btn" type="button" data-open-day-report="1">📋 Relatório do dia</button>' +
+          '<button class="btn" type="button" data-open-ranking="1">🏆 Ranking da semana</button>' +
+          '<button class="btn" type="button" id="cardClose">Fechar</button></div>';
+        card.innerHTML = html;
+        overlay.classList.add("open");
+        document.getElementById("cardClose").addEventListener("click", closeCard);
+        Array.prototype.forEach.call(card.querySelectorAll("[data-lock]"), function(b){
+          b.addEventListener("click", function(){
+            var open = b.classList.toggle("open");
+            b.setAttribute("aria-expanded", open ? "true" : "false");
+          });
+        });
+        wireStripButtons(card);
+      }
+
+      /* ----- relatório do dia do Rafael (dados reais das tarefas da página) ----- */
+      function sameDay(ts, ref){
+        if (!ts) return false;
+        var a = new Date(ts), b = ref || new Date();
+        return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+      }
+      function dayReportData(){
+        var now = new Date();
+        var d = { perAgent:[], deliveredToday:[], waiting:[], pendTotal:0, doingTotal:0, deliveredNoDate:0 };
+        ALL_ENTITIES.forEach(function(ent){
+          var mine = TASKS.filter(function(t){ return t.agentId === ent.id; });
+          var row = {
+            ent:ent,
+            pend:mine.filter(function(t){ return t.status === "pendente"; }).length,
+            doing:mine.filter(function(t){ return t.status === "fazendo"; }).length,
+            deliveredToday:mine.filter(function(t){ return t.status === "entregue" && sameDay(t.deliveredAt, now); }).length,
+            waitOk:mine.filter(function(t){ return t.status === "entregue" && !t.confirmed; }).length
+          };
+          d.pendTotal += row.pend; d.doingTotal += row.doing;
+          d.perAgent.push(row);
+        });
+        d.deliveredToday = TASKS.filter(function(t){ return t.status === "entregue" && sameDay(t.deliveredAt, now); })
+          .slice().sort(function(a, b){ return (a.deliveredAt || 0) - (b.deliveredAt || 0); });
+        d.deliveredNoDate = TASKS.filter(function(t){ return t.status === "entregue" && !t.deliveredAt; }).length;
+        APPROVALS.filter(function(a){ return a.status === "pendente"; }).forEach(function(a){
+          var e = entityById(a.agentId);
+          d.waiting.push("Aprovar ou rejeitar a demanda delegada pra " + (e ? (e.firstName || e.name) : a.agentId) + ": “" + a.taskText + "”");
+        });
+        DOUBTS.filter(function(x){ return x.status === "aberta"; }).forEach(function(x){
+          var e = entityById(x.agentId);
+          d.waiting.push("Responder o pedido de " + (e ? (e.firstName || e.name) : x.agentId) + ": " + x.question);
+        });
+        TASKS.filter(function(t){ return t.gate === "aguardando"; }).forEach(function(t){
+          d.waiting.push("Gate da Shara — aprovar antes de publicar: “" + t.text + "” (" + (t.channel || "Instagram") + ")");
+        });
+        TASKS.filter(function(t){ return t.status === "entregue" && !t.confirmed; }).forEach(function(t){
+          var e = entityById(t.agentId);
+          d.waiting.push("Avaliar a entrega de " + (e ? (e.firstName || e.name) : t.agentId) + ": “" + t.text + "” (Está OK / Precisa ajustar)");
+        });
+        return d;
+      }
+      function dayReportStripHtml(){
+        var d = dayReportData();
+        return "<h3>📋 Relatório do dia — Rafael</h3>" +
+          '<button class="telao-item" type="button" data-open-day-report="1">' +
+          '<span class="tt2" style="color:#d8b45a">Rafael · Diretor</span>' +
+          '<span class="ts2">Hoje: <b>' + d.deliveredToday.length + " entrega" + (d.deliveredToday.length === 1 ? "" : "s") + "</b> · " +
+          d.doingTotal + " fazendo · " + d.pendTotal + " pendente" + (d.pendTotal === 1 ? "" : "s") +
+          " · <b>" + d.waiting.length + " esperando você</b></span>" +
+          '<span class="tp2">Toque pro resumo completo do dia</span></button>';
+      }
+      function buildDayReportText(d){
+        var lines = ["RELATÓRIO DO DIA — Rafael (Diretor)",
+          "Gerado em " + new Date().toLocaleString("pt-BR"),
+          "Fonte: tarefas reais salvas neste escritório.", ""];
+        lines.push("HOJE: " + d.deliveredToday.length + " entrega(s) · " + d.doingTotal + " fazendo · " + d.pendTotal + " pendente(s) · " + d.waiting.length + " esperando você.", "");
+        lines.push("POR AGENTE (pendente / fazendo / entregue hoje / aguardando seu OK):");
+        d.perAgent.forEach(function(r){
+          lines.push("  " + (r.ent.firstName ? r.ent.firstName + " (" + r.ent.name + ")" : r.ent.name) + ": " +
+            r.pend + " / " + r.doing + " / " + r.deliveredToday + " / " + r.waitOk);
+        });
+        lines.push("", "ENTREGAS DE HOJE:");
+        if (!d.deliveredToday.length) lines.push("  Nenhuma entrega registrada hoje ainda.");
+        d.deliveredToday.forEach(function(t){
+          var e = entityById(t.agentId);
+          lines.push("  ✓ " + (e ? (e.firstName || e.name) : t.agentId) + " às " + fmtTime(t.deliveredAt) + ": " + t.text + (t.confirmed ? " (você aprovou: Está OK)" : " (aguardando sua avaliação)"));
+        });
+        lines.push("", "ESPERANDO VOCÊ (" + d.waiting.length + "):");
+        if (!d.waiting.length) lines.push("  Nada esperando você. Tudo andando.");
+        d.waiting.forEach(function(x){ lines.push("  ⚑ " + x); });
+        lines.push("", "🔒 Travas ligadas: " + TRAVAS.length + " — " + TRAVAS.map(function(t){ return t.short; }).join("; ") + ".");
+        return lines.join("\n");
+      }
+      function openDayReport(){
+        cardView = "dayreport";
+        var d = dayReportData();
+        var html = "<h2>📋 Relatório do dia — Rafael</h2>" +
+          '<div class="role">Resumo de hoje, ' + new Date().toLocaleDateString("pt-BR") + ", direto das tarefas reais salvas neste escritório</div>" +
+          '<div class="status-line"><span class="status-dot"></span><span><b>Hoje:</b> ' + d.deliveredToday.length +
+          " entrega" + (d.deliveredToday.length === 1 ? "" : "s") + " · " + d.doingTotal + " fazendo · " +
+          d.pendTotal + " pendente" + (d.pendTotal === 1 ? "" : "s") + " · <b>" + d.waiting.length +
+          " esperando você</b>.</span></div>";
+        html += "<h3>Por agente</h3>";
+        d.perAgent.forEach(function(r){
+          html += '<div class="day-row"><span class="dn" style="color:' + r.ent.cssColor + '">' +
+            (r.ent.firstName ? r.ent.firstName + " · " : "") + r.ent.name +
+            (r.ent.id === "vagas" ? ' <span style="color:var(--muted);font-weight:600;font-size:.8rem">(sala externa)</span>' : "") + "</span>" +
+            '<span class="dc"><b>' + r.pend + "</b> pend. · <b>" + r.doing + "</b> fazendo<br><b>" +
+            r.deliveredToday + "</b> entregue hoje · <b>" + r.waitOk + "</b> p/ seu OK</span></div>";
+        });
+        html += "<h3>Entregas de hoje (" + d.deliveredToday.length + ")</h3>";
+        if (!d.deliveredToday.length)
+          html += '<div class="idle-box">Nenhuma entrega registrada hoje ainda. Quando alguém entregar uma demanda hoje, ela aparece aqui com a hora — sem inventar entrega nenhuma.</div>';
+        d.deliveredToday.forEach(function(t){
+          var e = entityById(t.agentId);
+          html += '<div class="task-item"><div class="tt">✓ <b style="color:' + (e ? e.cssColor : "#fff") + '">' +
+            (e ? (e.firstName || e.name) : t.agentId) + "</b> — " + escHtml(t.text) + "</div>" +
+            '<div class="tm"><span>entregue às ' + fmtTime(t.deliveredAt) + "</span>" +
+            (t.confirmed ? '<span style="color:#a5e8a5;font-weight:700">✓ você aprovou: Está OK</span>'
+                         : '<span style="color:#f0d488;font-weight:700">aguardando sua avaliação</span>') + "</div></div>";
+        });
+        if (d.deliveredNoDate)
+          html += '<div class="task-note">Obs.: ' + d.deliveredNoDate + " entrega(s) antiga(s) sem data registrada não entram na conta de hoje.</div>";
+        html += "<h3>Esperando você (" + d.waiting.length + ")</h3>";
+        if (!d.waiting.length) html += "<p>Nada esperando você. Tudo andando.</p>";
+        d.waiting.forEach(function(x){ html += '<div class="task-item"><div class="tt">⚑ ' + escHtml(x) + "</div></div>"; });
+        html += '<div class="task-note">Dados reais da página: contados das tarefas salvas neste navegador. O progresso dos agentes do escritório é simulado e o dos projetos Codex é real — igual ao telão.</div>';
+        html += '<div class="actions">' +
+          '<button class="btn btn-gold" type="button" id="btnCopyDayReport">Copiar relatório do dia</button>' +
+          (d.waiting.length ? '<button class="btn" type="button" id="dayGoApprovals">Abrir Aprovações</button>' : "") +
+          '<button class="btn" type="button" data-open-ranking="1">🏆 Ranking da semana</button>' +
+          '<button class="btn" type="button" id="cardClose">Fechar</button></div>';
+        card.innerHTML = html;
+        overlay.classList.add("open");
+        document.getElementById("cardClose").addEventListener("click", closeCard);
+        document.getElementById("btnCopyDayReport").addEventListener("click", function(){
+          copyText(buildDayReportText(d), function(ok){
+            say(ok ? "Relatório do dia copiado! É só colar onde quiser." : "Não consegui copiar automaticamente — tente de novo.");
+          });
+        });
+        var ga = document.getElementById("dayGoApprovals");
+        if (ga) ga.addEventListener("click", openApprovals);
+        wireStripButtons(card);
+      }
+
+      /* ----- ranking da semana: só entrega aprovada por você ("Está OK") ----- */
+      function weekStartDate(ref){
+        var d = new Date(ref || Date.now());
+        d.setHours(0, 0, 0, 0);
+        var dow = (d.getDay() + 6) % 7;   /* segunda = 0 */
+        d.setDate(d.getDate() - dow);
+        return d;
+      }
+      function rankingData(){
+        var start = weekStartDate(), end = new Date(start.getTime() + 7 * 86400000);
+        var rows = [], totalApproved = 0, noDate = 0;
+        ALL_ENTITIES.forEach(function(ent){
+          var n = 0, lastAt = 0;
+          TASKS.forEach(function(t){
+            if (t.agentId !== ent.id || t.status !== "entregue" || !t.confirmed) return;
+            totalApproved++;
+            var at = t.confirmedAt || t.deliveredAt || null;
+            if (!at){ noDate++; return; }
+            if (at >= start.getTime() && at < end.getTime()){ n++; if (at > lastAt) lastAt = at; }
+          });
+          rows.push({ ent:ent, n:n, lastAt:lastAt });
+        });
+        rows.sort(function(a, b){
+          if (b.n !== a.n) return b.n - a.n;
+          if (b.lastAt !== a.lastAt) return b.lastAt - a.lastAt;
+          return String(a.ent.firstName || a.ent.name).localeCompare(String(b.ent.firstName || b.ent.name));
+        });
+        return { rows:rows, top:(rows.length && rows[0].n > 0) ? rows[0] : null,
+                 start:start, end:new Date(end.getTime() - 86400000),
+                 totalApproved:totalApproved, noDate:noDate };
+      }
+      function rankingShortText(){
+        var r = rankingData();
+        return r.top
+          ? "semana: " + (r.top.ent.firstName || r.top.ent.name) + " (" + r.top.n + " aprovada" + (r.top.n === 1 ? "" : "s") + ")"
+          : "semana ainda sem entregas aprovadas";
+      }
+      function rankingStripHtml(){
+        var r = rankingData();
+        return "<h3>🏆 Ranking da semana</h3>" +
+          '<button class="telao-item" type="button" data-open-ranking="1">' +
+          (r.top
+            ? '<span class="tt2" style="color:#f0d488">🏆 ' + (r.top.ent.firstName || r.top.ent.name) + " — destaque da semana</span>" +
+              '<span class="ts2">' + r.top.n + " entrega" + (r.top.n === 1 ? "" : "s") + " aprovada" + (r.top.n === 1 ? "" : "s") + " por você (Está OK) nesta semana</span>"
+            : '<span class="tt2" style="color:#f0d488">🏆 Ainda sem entregas esta semana</span>' +
+              '<span class="ts2">O ranking conta só entrega que você avaliou com “Está OK”. Assim que a primeira sair, o destaque aparece aqui.</span>') +
+          '<span class="tp2">Toque pra ver o ranking completo</span></button>';
+      }
+      function openRanking(){
+        cardView = "ranking";
+        var r = rankingData();
+        var fmtD = function(dt){ return dt.toLocaleDateString("pt-BR", { day:"2-digit", month:"2-digit" }); };
+        var html = "<h2>🏆 Ranking da semana</h2>" +
+          '<div class="role">Semana de ' + fmtD(r.start) + " a " + fmtD(r.end) +
+          " · conta só entrega aprovada por você (Está OK)</div>";
+        if (!r.top){
+          html += '<div class="idle-box"><b>Ainda sem entregas esta semana.</b> Ninguém entra no ranking com número inventado: quando um agente entregar uma demanda e você avaliar com <b>Está OK</b>, ele pontua aqui na hora — e o primeiro colocado ganha o destaque de funcionário da semana.</div>';
+        } else {
+          html += '<div class="rank-first"><div class="rf-trophy">🏆</div>' +
+            '<div class="rf-name" style="color:' + r.top.ent.cssColor + '">' +
+            (r.top.ent.firstName ? r.top.ent.firstName + " · " : "") + r.top.ent.name + "</div>" +
+            '<div class="rf-sub">Funcionário da semana · ' + r.top.n + " entrega" + (r.top.n === 1 ? "" : "s") +
+            " aprovada" + (r.top.n === 1 ? "" : "s") + " por você</div></div>";
+          var pos = 0;
+          r.rows.forEach(function(row){
+            if (!row.n) return;
+            pos++;
+            html += '<div class="rank-row"><span class="rk-pos">' + (pos === 1 ? "🏆" : pos + "º") + "</span>" +
+              '<span><span class="rk-name" style="color:' + row.ent.cssColor + '">' +
+              (row.ent.firstName ? row.ent.firstName + " · " : "") + row.ent.name + "</span>" +
+              '<span class="rk-sub" style="display:block">' +
+              (pos === 1 ? "destaque da semana" : "na disputa") +
+              (row.ent.id === "vagas" ? " · sala externa" : "") + "</span></span>" +
+              '<span class="rk-n">' + row.n + " ✓</span></div>";
+          });
+          var zeros = r.rows.filter(function(row){ return !row.n; });
+          if (zeros.length)
+            html += '<div class="task-note">Ainda sem entrega aprovada esta semana: ' +
+              zeros.map(function(row){ return row.ent.firstName || row.ent.name; }).join(", ") + ".</div>";
+        }
+        html += '<div class="task-note">Contagem real das tarefas salvas neste escritório: só entra entrega com status “entregue” que você confirmou com Está OK, com data nesta semana (segunda a domingo). Total geral de entregas aprovadas: ' +
+          r.totalApproved + "." + (r.noDate ? " (" + r.noDate + " aprovada(s) antiga(s) sem data registrada ficam fora da conta da semana.)" : "") + "</div>";
+        html += '<div class="actions">' +
+          '<button class="btn" type="button" data-open-day-report="1">📋 Relatório do dia</button>' +
+          '<button class="btn" type="button" data-open-locks="1">🔒 Travas ligadas</button>' +
+          '<button class="btn" type="button" id="cardClose">Fechar</button></div>';
+        card.innerHTML = html;
+        overlay.classList.add("open");
+        document.getElementById("cardClose").addEventListener("click", closeCard);
+        wireStripButtons(card);
+      }
+      function wireStripButtons(root){
+        if (!root) return;
+        [["data-open-locks", function(){ openTravas(); }],
+         ["data-open-day-report", function(){ openDayReport(); }],
+         ["data-open-ranking", function(){ openRanking(); }]].forEach(function(pair){
+          Array.prototype.forEach.call(root.querySelectorAll("[" + pair[0] + "]"), function(b){
+            if (b.dataset && b.dataset.wiredStrip) return;
+            if (b.dataset) b.dataset.wiredStrip = "1";
+            b.addEventListener("click", pair[1]);
+          });
+        });
+      }
+      document.getElementById("btnLocks").addEventListener("click", function(){ openTravas(); });
+      document.getElementById("btnDayReport").addEventListener("click", openDayReport);
+      document.getElementById("btnRanking").addEventListener("click", openRanking);
+
+      /* ----- painel físico "Travas ligadas" no salão (totem clicável) ----- */
+      var locksLedMat = new THREE.MeshStandardMaterial({ color:0x1d4d24, emissive:0x51e07a, emissiveIntensity:1.6, roughness:0.4 });
+      (function buildLocksPanel(){
+        var g = new THREE.Group();
+        g.position.set(-11.6, 0, 1.9);
+        scene.add(g);
+        box(2.0, 0.09, 0.44, MAT.walnutDark, 0, 0.045, 0, g);
+        [-0.84, 0.84].forEach(function(px){ box(0.09, 1.14, 0.09, MAT.walnutDark, px, 0.57, 0, g); });
+        var frame = box(2.0, 1.3, 0.09, MAT.goldDark, 0, 1.64, 0, g);
+        var faceTex = canvasTex(1024, 660, function(c, w, h){
+          c.fillStyle = "#0a1428"; c.fillRect(0, 0, w, h);
+          c.strokeStyle = "#51e07a"; c.lineWidth = 8; c.strokeRect(14, 14, w - 28, h - 28);
+          c.textAlign = "center";
+          c.fillStyle = "#a5e8a5"; c.font = "800 72px system-ui, sans-serif";
+          c.fillText("🔒 TRAVAS LIGADAS", w / 2, 104);
+          c.fillStyle = "rgba(236,233,223,.8)"; c.font = "600 33px system-ui, sans-serif";
+          c.fillText("regras da empresa · quem libera é o Caique", w / 2, 156);
+          c.textAlign = "left";
+          TRAVAS.forEach(function(t, i){
+            var y = 238 + i * 106;
+            c.fillStyle = "#51e07a"; c.beginPath(); c.arc(66, y - 14, 17, 0, 7); c.fill();
+            c.fillStyle = "#0a1428"; c.font = "800 30px system-ui, sans-serif"; c.textAlign = "center";
+            c.fillText("✓", 66, y - 3);
+            c.textAlign = "left";
+            c.fillStyle = "#f0d488"; c.font = "800 37px system-ui, sans-serif";
+            c.fillText(t.who, 104, y - 16);
+            c.fillStyle = "#ece9df"; c.font = "600 34px system-ui, sans-serif";
+            var line = t.short;
+            while (line.length > 12 && c.measureText(line).width > 856) line = line.slice(0, -1);
+            c.fillText(line, 104, y + 30);
+          });
+          c.textAlign = "center";
+          c.fillStyle = "rgba(240,212,136,.9)"; c.font = "700 30px system-ui, sans-serif";
+          c.fillText("toque no painel pra ler cada regra", w / 2, h - 34);
+        });
+        var faceMat = new THREE.MeshStandardMaterial({ map:faceTex, emissive:0xffffff, emissiveMap:faceTex, emissiveIntensity:0.55, roughness:0.5 });
+        var face = plane(1.86, 1.2, faceMat, 0, 1.64, 0.055, 0, g);
+        face.castShadow = false;
+        var backTex = canvasTex(1024, 660, function(c, w, h){
+          c.fillStyle = "#0a1428"; c.fillRect(0, 0, w, h);
+          c.strokeStyle = "#51e07a"; c.lineWidth = 8; c.strokeRect(14, 14, w - 28, h - 28);
+          c.textAlign = "center";
+          c.fillStyle = "#a5e8a5"; c.font = "800 92px system-ui, sans-serif";
+          c.fillText("🔒", w / 2, 268);
+          c.fillStyle = "#f0d488"; c.font = "800 76px system-ui, sans-serif";
+          c.fillText("TRAVAS LIGADAS", w / 2, 392);
+          c.fillStyle = "rgba(236,233,223,.85)"; c.font = "600 38px system-ui, sans-serif";
+          c.fillText(TRAVAS.length + " regras protegendo a empresa", w / 2, 462);
+          c.fillText("toque pra ler cada uma", w / 2, 522);
+        });
+        var back = plane(1.86, 1.2, new THREE.MeshStandardMaterial({ map:backTex, emissive:0xffffff, emissiveMap:backTex, emissiveIntensity:0.55, roughness:0.5 }), 0, 1.64, -0.055, 0, g);
+        back.rotation.y = Math.PI;
+        back.castShadow = false;
+        box(2.0, 0.045, 0.13, locksLedMat, 0, 2.325, 0, g, false);
+        [-0.66, -0.22, 0.22, 0.66].forEach(function(lx){
+          var led = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), locksLedMat);
+          led.position.set(lx, 1.04, 0.07);
+          g.add(led);
+        });
+        frame.userData.action = "locks";
+        face.userData.action = "locks";
+        back.userData.action = "locks";
+        clickTargets.push(frame, face, back);
+        addOb(-11.6, 1.9, 2.1, 0.6);
+      })();
+
+      /* ----- Max, o cachorrinho de segurança, de ronda ----- */
+      var DOG_ROUTE = [
+        { x:-5.4,  z:1.8,  area:"salão central", pause:2.4 },
+        { x:-9.6,  z:2.75, area:"salão central", pause:0 },
+        { x:-13.15, z:3.9, area:"café da equipe", pause:3.2, sniff:true },
+        { x:-13.55, z:6.2, area:"lounge", pause:0 },
+        { x:-10.5, z:8.9,  area:"lounge", pause:2.6, sniff:true },
+        { x:-5.2,  z:7.6,  area:"recepção", pause:2.2 },
+        { x:1.8,   z:7.9,  area:"varanda", pause:0 },
+        { x:8.3,   z:8.7,  area:"varanda", pause:3.0, sniff:true },
+        { x:13.6,  z:8.7,  area:"varanda", pause:2.6, sniff:true },
+        { x:4.55,  z:7.9,  area:"varanda", pause:0 },
+        { x:4.55,  z:1.8,  area:"salão central", pause:0 },
+        { x:0.5,   z:1.8,  area:"salão central", pause:2.0 }
+      ];
+      var dogGroup = new THREE.Group();
+      var dogParts = {};
+      (function buildDog(){
+        var fur = std(0xe8c39a, 0.85, 0), furDark = std(0x9c6a3c, 0.85, 0),
+            creamD = std(0xf6ead2, 0.85, 0), navy = std(0x232f4a, 0.7, 0.05),
+            dark = std(0x241a12, 0.5, 0.1), pink = std(0xe88a9a, 0.6, 0),
+            red = std(0xb83a3a, 0.6, 0.05);
+        function ball(r, mat, x, y, z, sx, sy, sz, parent){
+          var m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), mat);
+          m.position.set(x, y, z);
+          m.scale.set(sx || 1, sy || 1, sz || 1);
+          m.castShadow = true;
+          (parent || dogGroup).add(m);
+          return m;
+        }
+        /* corpo + colete de segurança com faixa dourada */
+        dogParts.body = ball(1, fur, 0, 0.36, 0, 0.19, 0.17, 0.30);
+        ball(1, navy, 0, 0.37, 0.01, 0.205, 0.185, 0.20);
+        [0.13, -0.11].forEach(function(bz){
+          var band = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.018, 8, 28), MAT.gold);
+          band.position.set(0, 0.37, bz);
+          band.scale.set(0.98, 0.90, 1);
+          dogGroup.add(band);
+        });
+        var vestTex = canvasTex(512, 192, function(c, w, h){
+          c.clearRect(0, 0, w, h);
+          c.fillStyle = "#f0d488"; c.font = "800 74px system-ui, sans-serif"; c.textAlign = "center";
+          c.fillText("SEGURANÇA", w / 2, 118);
+        });
+        [1, -1].forEach(function(sd){
+          var vt = plane(0.34, 0.13, new THREE.MeshBasicMaterial({ map:vestTex, transparent:true }), sd * 0.208, 0.38, 0.01, 0, dogGroup);
+          vt.rotation.y = sd * Math.PI / 2;
+          vt.castShadow = false;
+        });
+        /* cabeça */
+        var head = new THREE.Group();
+        head.position.set(0, 0.54, 0.30);
+        dogGroup.add(head);
+        dogParts.head = head;
+        ball(0.165, fur, 0, 0, 0, 0.95, 0.92, 0.95, head);
+        ball(0.095, furDark, 0.075, 0.055, 0.095, 0.9, 0.9, 0.55, head);   /* mancha no olho */
+        ball(1, creamD, 0, -0.05, 0.14, 0.088, 0.066, 0.11, head);          /* focinho */
+        ball(0.033, dark, 0, -0.018, 0.245, 1.15, 0.85, 0.8, head);         /* nariz */
+        var tongue = box(0.055, 0.014, 0.095, pink, 0, -0.108, 0.165, head, false);
+        tongue.rotation.x = 0.38;
+        [-1, 1].forEach(function(sd){
+          ball(0.025, dark, sd * 0.066, 0.045, 0.138, 1, 1, 0.7, head);
+          ball(0.009, MAT.white, sd * 0.058, 0.056, 0.156, 1, 1, 0.6, head);
+          var ear = new THREE.Group();
+          ear.position.set(sd * 0.125, 0.105, -0.01);
+          head.add(ear);
+          ball(1, furDark, sd * 0.035, -0.10, 0, 0.055, 0.13, 0.09, ear);
+          ear.rotation.z = sd * -0.30;
+          dogParts[sd < 0 ? "earL" : "earR"] = ear;
+        });
+        /* coleira vermelha com medalhinha dourada */
+        var collar = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.028, 10, 28), red);
+        collar.position.set(0, 0.465, 0.235);
+        collar.rotation.x = 1.12;
+        collar.castShadow = true;
+        dogGroup.add(collar);
+        var tag = new THREE.Mesh(new THREE.CircleGeometry(0.037, 18), MAT.gold);
+        tag.position.set(0, 0.345, 0.355);
+        dogGroup.add(tag);
+        /* patinhas com pivô (trote) */
+        dogParts.legs = [];
+        [[-0.115, 0.17], [0.115, 0.17], [-0.115, -0.19], [0.115, -0.19]].forEach(function(lp){
+          var pivot = new THREE.Group();
+          pivot.position.set(lp[0], 0.30, lp[1]);
+          dogGroup.add(pivot);
+          var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.27, 10), fur);
+          leg.position.y = -0.135;
+          leg.castShadow = true;
+          pivot.add(leg);
+          ball(1, creamD, 0, -0.278, 0.025, 0.05, 0.034, 0.072, pivot);
+          dogParts.legs.push(pivot);
+        });
+        /* rabinho que abana */
+        var tail = new THREE.Group();
+        tail.position.set(0, 0.45, -0.28);
+        tail.rotation.x = -0.78;
+        dogGroup.add(tail);
+        dogParts.tail = tail;
+        var tailMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.046, 0.30, 10), fur);
+        tailMesh.position.y = 0.14;
+        tailMesh.castShadow = true;
+        tail.add(tailMesh);
+        ball(0.045, creamD, 0, 0.30, 0, 1, 1, 1, tail);
+        /* alvo de clique generoso */
+        var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 10),
+          new THREE.MeshBasicMaterial({ transparent:true, opacity:0, depthWrite:false }));
+        hit.position.y = 0.42;
+        hit.userData.action = "dog";
+        dogGroup.add(hit);
+        clickTargets.push(hit);
+        dogGroup.position.set(DOG_ROUTE[0].x, 0, DOG_ROUTE[0].z);
+        dogGroup.rotation.y = -Math.PI / 2;
+        scene.add(dogGroup);
+      })();
+      var dogLabel = document.createElement("div");
+      dogLabel.className = "alabel";
+      dogLabel.innerHTML = '<span class="an"><span class="dot" style="background:#f0a04b;box-shadow:0 0 7px rgba(240,160,75,.95)"></span>🐶 Max · Segurança</span><span class="as">fazendo ronda no salão central</span>';
+      labelsLayer.appendChild(dogLabel);
+      var dogLabelStatus = dogLabel.querySelector(".as");
+      dogLabel.setAttribute("aria-label", "Conhecer o Max, cachorrinho de segurança");
+      dogLabel.tabIndex = -1;
+      dogLabel.addEventListener("click", function(){ if (topViewOn) openDogCard(); });
+      dogLabel.addEventListener("keydown", function(e){
+        if (topViewOn && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); openDogCard(); }
+      });
+      var dogState = { i:0, pause:DOG_ROUTE[0].pause, phase:0, area:DOG_ROUTE[0].area, happyUntil:0 };
+      function dogAreaText(){ return dogState.area; }
+      function angleLerp(a, b, k){
+        var d = (b - a) % (Math.PI * 2);
+        if (d > Math.PI) d -= Math.PI * 2;
+        if (d < -Math.PI) d += Math.PI * 2;
+        return a + d * k;
+      }
+      function updateDog(now, dt){
+        /* LEDs do painel de travas respirando */
+        locksLedMat.emissiveIntensity = 1.45 + Math.sin(now / 460) * 0.65;
+        var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var happy = now < dogState.happyUntil;
+        var wagSpeed = happy ? 26 : 11;
+        dogParts.tail.rotation.z = Math.sin(now / 1000 * wagSpeed) * (happy ? 0.75 : 0.5);
+        if (dogState.pause > 0){
+          dogState.pause -= dt;
+          var cp = DOG_ROUTE[dogState.i];
+          /* farejando ou olhando em volta, patinhas paradas */
+          dogParts.head.rotation.x = cp.sniff ? 0.42 + Math.sin(now / 180) * 0.07 : Math.sin(now / 700) * 0.05;
+          dogParts.head.rotation.y = cp.sniff ? Math.sin(now / 420) * 0.16 : Math.sin(now / 900) * 0.38;
+          dogGroup.position.y = happy && !reduced ? Math.abs(Math.sin(now / 140)) * 0.07 : 0;
+          dogParts.legs.forEach(function(l){ l.rotation.x += (0 - l.rotation.x) * Math.min(1, dt * 10); });
+          dogParts.earL.rotation.x = dogParts.earR.rotation.x = Math.sin(now / 600) * 0.06;
+          if (dogState.pause <= 0) dogState.i = (dogState.i + 1) % DOG_ROUTE.length;
+          return;
+        }
+        var target = DOG_ROUTE[dogState.i];
+        var dx = target.x - dogGroup.position.x, dz = target.z - dogGroup.position.z;
+        var dist = Math.hypot(dx, dz);
+        if (dist < 0.09){
+          dogGroup.position.x = target.x;
+          dogGroup.position.z = target.z;
+          dogGroup.position.y = 0;
+          dogState.area = target.area;
+          if (dogLabelStatus) dogLabelStatus.textContent = "fazendo ronda · " + target.area;
+          dogState.pause = target.pause || 0;
+          if (!dogState.pause) dogState.i = (dogState.i + 1) % DOG_ROUTE.length;
+          return;
+        }
+        var speed = 1.12;
+        dogGroup.position.x += dx / dist * speed * dt;
+        dogGroup.position.z += dz / dist * speed * dt;
+        dogGroup.rotation.y = angleLerp(dogGroup.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 6));
+        dogState.phase += dt * 10.5;
+        var ph = dogState.phase;
+        /* trote: pares diagonais juntos */
+        dogParts.legs[0].rotation.x = Math.sin(ph) * 0.62;
+        dogParts.legs[3].rotation.x = Math.sin(ph) * 0.62;
+        dogParts.legs[1].rotation.x = Math.sin(ph + Math.PI) * 0.62;
+        dogParts.legs[2].rotation.x = Math.sin(ph + Math.PI) * 0.62;
+        dogGroup.position.y = reduced ? 0 : Math.abs(Math.sin(ph)) * 0.028 + (happy ? Math.abs(Math.sin(now / 140)) * 0.05 : 0);
+        dogParts.head.rotation.x = Math.sin(ph * 2) * 0.045;
+        dogParts.head.rotation.y *= Math.max(0, 1 - dt * 8);
+        dogParts.earL.rotation.x = Math.sin(ph + 0.7) * 0.20;
+        dogParts.earR.rotation.x = Math.sin(ph + Math.PI + 0.7) * 0.20;
+      }
+      function openDogCard(){
+        cardView = "dog";
+        card.innerHTML =
+          "<h2>🐶 Max — Segurança</h2>" +
+          '<div class="role">Mascote oficial e chefe da ronda do escritório</div>' +
+          '<div class="status-line"><span class="status-dot"></span><span><b>Agora:</b> fazendo ronda · ' +
+            escHtml(dogAreaText()) + ". Rota dele: salão central, café da equipe, lounge, recepção e varanda — farejando cada cantinho.</span></div>" +
+          "<p style='margin-top:12px'>O Max patrulha a empresa o dia todo de colete de segurança, confere se está tudo no lugar e recebe quem chega abanando o rabo. Ele não mexe nas tarefas de ninguém — o trabalho dele é deixar o escritório mais leve (e vigiar as travas ligadas).</p>" +
+          '<div class="day-row"><span class="dn">Cargo</span><span class="dc"><b>Segurança e mascote</b></span></div>' +
+          '<div class="day-row"><span class="dn">Salário</span><span class="dc"><b>biscoito</b> 🍪</span></div>' +
+          '<div class="day-row"><span class="dn">Horário</span><span class="dc" style="white-space:normal"><b>ronda o dia todo</b>, com pausas pra farejar</span></div>' +
+          '<div class="actions">' +
+            '<button class="btn btn-gold" type="button" id="dogBiscuit">Dar um biscoito 🍪</button>' +
+            '<button class="btn" type="button" data-open-locks="1">🔒 Ver as travas que ele vigia</button>' +
+            '<button class="btn" type="button" id="cardClose">Fechar</button></div>';
+        overlay.classList.add("open");
+        document.getElementById("cardClose").addEventListener("click", closeCard);
+        document.getElementById("dogBiscuit").addEventListener("click", function(){
+          dogState.happyUntil = performance.now() + 2800;
+          say("🍪 Max ganhou um biscoito! Rabo abanando em velocidade máxima — segurança reforçada.");
+        });
+        wireStripButtons(card);
+      }
+
       /* ================= DELEGAÇÃO VIA RAFAEL =================
          O Caique passa a demanda pro Rafael; o Rafael vai até a mesa do
          agente certo e delega. A tarefa nasce TRAVADA no Quadro de
@@ -5491,6 +6102,8 @@
         });
         if (typeof topViewOn !== "undefined" && topViewOn && typeof caiqueLabel !== "undefined" && caiqueLabel)
           addLabel(caiqueLabel, player.x, (playerSeat ? 1.62 : 1.78), player.z);
+        if (typeof dogLabel !== "undefined" && dogLabel && typeof dogGroup !== "undefined" && dogGroup)
+          addLabel(dogLabel, dogGroup.position.x, 0.92, dogGroup.position.z);
         function resolveLabelOverlaps(){
           for (var iter = 0; iter < 4; iter++){
             placed.sort(function(m, n){ return (m.sy + m.dy) - (n.sy + n.dy); });
@@ -5663,7 +6276,8 @@
         { text:"Salão central", x:-5.4, z:1.6 },
         { text:"Sala de reunião", x:10.5, z:-7.9 },
         { text:"Varanda", x:8.3, z:8.6 },
-        { text:"Sala do gerente · Caique", x:1.6, z:-0.62 }
+        { text:"Sala do gerente · Caique", x:1.6, z:-0.62 },
+        { text:"🔒 Travas ligadas", x:-11.6, z:3.05 }
       ];
       AREA_LABELS.forEach(function(al){
         var el = document.createElement("div");
@@ -5767,7 +6381,8 @@
           '<span class="sdot" style="background:#f0a04b"></span>' + counts.waiting + " esperando você" +
           '<span class="sdot" style="background:#b48ae0"></span>' + counts.delivered + " entregues pro seu OK" +
           '<br>✓ ' + doneTasks + (doneTasks === 1 ? " tarefa concluída" : " tarefas concluídas") +
-          " · ⏸ " + pendingAppr + (pendingAppr === 1 ? " aprovação pendente" : " aprovações pendentes");
+          " · ⏸ " + pendingAppr + (pendingAppr === 1 ? " aprovação pendente" : " aprovações pendentes") +
+          '<br>🔒 ' + TRAVAS.length + " travas ligadas · 🏆 " + rankingShortText() + " · 🐶 Max de ronda";
       }
       setInterval(updateTopSummary, 900);
 
@@ -5794,6 +6409,10 @@
         cityFloor.visible = !on;
         topGround.visible = on;
         scene.background.set(on ? 0x141c2e : 0x33415e);
+        if (typeof dogLabel !== "undefined" && dogLabel){
+          dogLabel.tabIndex = on ? 0 : -1;
+          if (on) dogLabel.setAttribute("role", "button"); else dogLabel.removeAttribute("role");
+        }
         ALL.forEach(function(a){
           if (!a.label) return;
           a.label.tabIndex = on ? 0 : -1;
@@ -5936,6 +6555,7 @@
           AGENTS.forEach(function(a){ stepAgent(a, dt); });
           CODEX_PROJECTS.forEach(function(cp){ stepAgent(cp, dt); });
           updateDoors(dt);
+          updateDog(nowT, dt);
 
           /* etiquetas */
           placeAgentLabels();
@@ -6112,6 +6732,7 @@
         { title:"Sala de reunião", text:"Aqui cabem os 7 agentes da cena sentados em volta da mesa, cada um no seu lugar, apresentando o que está fazendo. Você convoca pelo botão “Convocar reunião” e encerra quando quiser — todo mundo volta andando pra sala dele.", x:10.5, z:0.9, yaw:0, pitch:-0.06 },
         { title:"Café da equipe — a pausa", text:"O café foi refeito com o mesmo capricho do resto: balcão ripado, máquina de espresso, vitrine de doces, bolo na redoma, pão de queijo, menu na parede e banquetas. Quando um agente está livre, ele sai da sala e vem pra cá em grupinhos de 2 ou 3 conversar — chegou demanda, volta correndo pra sala dele.", x:-11.4, z:3.9, yaw:Math.PI / 2, pitch:-0.04 },
         { title:"Varanda — o terraço da empresa", text:"A varanda é o outro ponto de pausa: espreguiçadeiras, guarda-sol, cordão de luzes e a vista da cidade. Os agentes livres também vêm pra cá em grupinhos conversar — e voltam pra sala assim que uma demanda chega pra eles.", x:8.3, z:3.2, yaw:Math.PI, pitch:-0.03 },
+        { title:"Travas ligadas, ranking e o Max", text:"Este painel é o quadro de travas de segurança da empresa: as regras que você combinou ficam visíveis e ligadas — o Bruno não mexe em investimento sem sua aprovação, a Camila não manda DM local sem você liberar, ninguém gasta dinheiro nem aceita trabalho sozinho, e o Processo de Obra só aplica no servidor com sua aprovação explícita. Toca no painel pra ler cada regra. No telão geral você também vê o relatório do dia do Rafael e o ranking da semana, com o destaque pra quem mais entregou e você aprovou. E repara no Max, nosso cachorrinho de segurança, fazendo a ronda pelo salão, café e varanda — salário: biscoito. Toca nele pra conhecer.", x:-9.6, z:4.4, yaw:0.67, pitch:-0.08 },
         { title:"Sua sala de gerente — e o fim do tour", text:"E esta é a SUA sala, Caique, dentro do escritório igual à de todo mundo — nada de mesa na varanda: a varanda é só descanso. Placa GERENTE sobre a porta, porta que abre quando você se aproxima, sua mesa com o computadorzinho pra falar com qualquer funcionário sem andar até ele — lista de funcionários, chat igual ao do Codex, progresso no telão e resultado pra avaliar. Daqui você também abre o Quadro de aprovações e pede o relatório semanal do Rafael. Entra, senta na sua cadeira e comanda. Bom trabalho!", x:1.6, z:0.35, yaw:0, pitch:-0.05 }
       ];
       var tourActive = false, tourIdx = 0;
